@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quantum Key Distribution (QKD) for Hospitals: Interactive BB84 Demo</title>
+<style>
+  :root{--navy:#0f2a4a;--purple:#6d28d9;--pink:#be185d;--green:#15803d;--amber:#d97706;--blue:#1d4ed8;
+        --bg:#f1f5f9;--card:#fff;--line:#e2e8f0;--muted:#64748b;--ink:#0f172a;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  header{background:linear-gradient(90deg,#0b1f3a,#1e3a8a);color:#fff;padding:14px 22px}
+  header h1{margin:0;font-size:23px} header h1 span{color:#facc15}
+  header .sub{font-size:12.5px;opacity:.85;margin-top:3px}
+  .wrap{max-width:1480px;margin:0 auto;padding:14px 18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .card h3{margin:0 0 10px;font-size:14.5px;color:var(--navy);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#eef2ff;color:#3730a3}
+  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:#94a3b8;background:#f8fafc}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .bp{background:var(--purple);color:#fff;border-color:var(--purple)} .bp:hover:not(:disabled){background:#5b21b6}
+  .bg{background:var(--green);color:#fff;border-color:var(--green)} .bg:hover:not(:disabled){background:#166534}
+  .controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .controls label{font-size:12.5px;display:flex;align-items:center;gap:6px}
+  .controls .lbl{font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.5px}
+  select,input[type=range]{font:inherit}
+  .eve-on{background:#fee2e2;border-color:#fca5a5;color:#991b1b;font-weight:700}
+
+  /* steps */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+  .step{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px;opacity:.6;transition:.25s;position:relative}
+  .step .n{display:inline-flex;width:26px;height:26px;border-radius:50%;color:#fff;align-items:center;justify-content:center;font-weight:800;margin-right:6px}
+  .step b{font-size:14px} .step div{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .step.active{opacity:1;border-color:currentColor;box-shadow:0 8px 20px rgba(0,0,0,.12);transform:translateY(-2px)}
+  .step.done{opacity:1} .step.done::after{content:"✓";position:absolute;right:10px;top:8px;color:var(--ok);font-weight:900;font-size:16px}
+  .step.fail{opacity:1;border-color:var(--bad)} .step.fail::after{content:"✗";position:absolute;right:10px;top:8px;color:var(--bad);font-weight:900;font-size:16px}
+
+  /* channel */
+  .channel{display:grid;grid-template-columns:200px 1fr 200px;gap:10px;align-items:stretch}
+  .hosp{border-radius:12px;padding:10px;text-align:center;background:linear-gradient(180deg,#eff6ff,#fff);border:1px solid #bfdbfe}
+  .hosp h4{margin:2px 0;font-size:16px;color:var(--navy)} .hosp .s{font-size:11.5px;color:var(--muted)}
+  .unit{margin-top:8px;background:#111827;color:#a7f3d0;border-radius:6px;padding:6px;font-family:Consolas,monospace;font-size:11px;text-align:left}
+  .unit .led{display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:4px;box-shadow:0 0 6px #22c55e}
+  .kmu{margin-top:8px;border:1px dashed #94a3b8;border-radius:8px;padding:6px;font-size:11.5px}
+  .kmu .k{font-family:Consolas,monospace;font-size:10.5px;word-break:break-all;color:var(--purple)}
+  .mid{position:relative;display:flex;flex-direction:column;gap:6px}
+  .qlabel{text-align:center;font-weight:700;color:var(--pink);font-size:13px}
+  canvas#fiber{width:100%;height:120px;display:block;border-radius:12px;background:#0b1020}
+  .classical{position:relative;height:38px;border-radius:20px;background:#ecfdf5;border:2px solid #86efac;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--green);font-size:12.5px;overflow:hidden}
+  .packet{position:absolute;top:7px;left:-60px;padding:2px 8px;border-radius:10px;background:var(--green);color:#fff;font-size:11px;font-family:Consolas,monospace;opacity:0}
+  .packet.go{animation:send 1.6s ease-in-out forwards}
+  @keyframes send{0%{left:-60px;opacity:1}100%{left:calc(100% + 10px);opacity:1}}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);justify-content:center}
+
+  /* table */
+  .tbl{overflow-x:auto}
+  table.ph{border-collapse:collapse;font-size:12px;white-space:nowrap}
+  table.ph th{position:sticky;left:0;background:#f8fafc;text-align:left;padding:4px 8px;border:1px solid var(--line);font-weight:600;color:#334155;z-index:1}
+  table.ph td{border:1px solid var(--line);padding:3px 0;text-align:center;min-width:26px;font-family:Consolas,monospace}
+  td.pol{font-size:15px;color:var(--purple)} td.eve{background:#fff1f2;color:#b91c1c}
+  td.drop{color:#cbd5e1;background:#fafafa} td.keep{background:#f0fdf4;color:#166534;font-weight:700}
+  td.samp{background:#fef3c7;color:#92400e;font-weight:700} td.err{background:#fecaca !important;color:#991b1b !important}
+  .note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .stat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+  .stat div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+  .stat b{display:block;font-size:20px;color:var(--navy)} .stat span{font-size:11px;color:var(--muted)}
+  .gauge{position:relative;height:22px;background:linear-gradient(90deg,#bbf7d0 0%,#bbf7d0 36.6%,#fecaca 36.6%,#fecaca 100%);border-radius:11px;margin:20px 0 6px}
+  .gauge .thr{position:absolute;left:36.6%;top:-16px;bottom:-4px;border-left:2px dashed var(--bad);font-size:10.5px;color:var(--bad);padding-left:3px}
+  .gauge .needle{position:absolute;top:-4px;width:4px;height:30px;background:var(--navy);border-radius:2px;transition:left .8s;left:0}
+  .gscale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted)}
+  .verdict{margin-top:10px;padding:10px;border-radius:10px;font-weight:700}
+  .verdict.ok{background:#dcfce7;color:#166534} .verdict.bad{background:#fee2e2;color:#991b1b} .verdict.idle{background:#f1f5f9;color:var(--muted);font-weight:500}
+  .keybox{font-family:Consolas,monospace;font-size:12px;background:#0b1220;color:#a5b4fc;padding:8px;border-radius:8px;word-break:break-all;margin:4px 0 8px}
+  .keybox.eve{color:#fca5a5}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+  /* encryption */
+  .enc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .recs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .recs button{font-size:12px;padding:6px 9px}
+  .recs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  textarea{width:100%;height:120px;font-family:Consolas,monospace;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+  .out{font-family:Consolas,monospace;font-size:11.5px;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;word-break:break-all;background:#f8fafc;white-space:pre-wrap}
+  .out.ok{background:#f0fdf4;border-color:#86efac} .out.bad{background:#fff1f2;border-color:#fca5a5;color:#991b1b}
+  .bottom{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}
+  .take li{margin:6px 0;line-height:1.45}
+  .log{height:200px;overflow:auto;background:#0b1220;color:#cbd5e1;font-family:Consolas,monospace;font-size:11.5px;border-radius:8px;padding:8px}
+  .log div{padding:2px 0;border-bottom:1px solid #1e293b}
+  .log .t{color:#64748b}.log .q{color:#e879f9}.log .c{color:#4ade80}.log .e{color:#f87171}.log .i{color:#60a5fa}
+  footer{text-align:center;font-size:11.5px;color:var(--muted);padding:6px 0 20px}
+  @media(max-width:1000px){.channel{grid-template-columns:1fr}.two,.enc,.bottom{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}.stat{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔐 Quantum Key <span>Distribution (QKD)</span> for Hospitals</h1>
+  <div class="sub">Interactive BB84 simulation: Hospital A (Main Campus) ⇄ Hospital B (Branch / Partner). Photons create the key; AES-256-GCM protects the medical data.</div>
+</header>
+
+<div class="wrap">
+  <div class="card controls">
+    <span class="lbl">Setup</span>
+    <label>Photons sent
+      <select id="nPhot"><option>32</option><option>64</option><option selected>128</option><option>256</option><option>512</option></select></label>
+    <label>Fibre noise <input type="range" id="noise" min="0" max="8" step="0.5" value="1"> <b id="noiseV">1%</b></label>
+    <button id="btnEve">🕵️ Eavesdropper (Eve): OFF</button>
+    <label>Eve intercepts <input type="range" id="eveRate" min="10" max="100" step="10" value="100"> <b id="eveV">100%</b> of photons</label>
+    <span style="flex:1"></span>
+    <button class="bp" id="btnNext">▶ Step 1: Send photons</button>
+    <button id="btnAll">⏩ Run all</button>
+    <button id="btnReset">↺ Reset</button>
+  </div>
+
+  <div class="steps" id="steps">
+    <div class="step" style="color:var(--purple)"><span class="n" style="background:var(--purple)">1</span><b style="color:var(--ink)">Send Quantum Signals</b><div>Alice encodes random bits as photon polarisations in random bases (+ or ×)</div></div>
+    <div class="step" style="color:var(--blue)"><span class="n" style="background:var(--blue)">2</span><b style="color:var(--ink)">Detect Interception</b><div>Compare bases publicly, sample bits, compute the error rate (QBER)</div></div>
+    <div class="step" style="color:var(--green)"><span class="n" style="background:var(--green)">3</span><b style="color:var(--ink)">Establish Shared Key</b><div>Error correction + privacy amplification → 256-bit key stored in each Key Management Unit (KMU)</div></div>
+    <div class="step" style="color:var(--amber)"><span class="n" style="background:var(--amber)">4</span><b style="color:var(--ink)">Encrypt &amp; Exchange Data</b><div>Standard AES-256-GCM over the classical channel</div></div>
+  </div>
+
+  <div class="card">
+    <h3>How QKD Works Between Two Hospitals <span class="tag" id="chanTag">Idle</span></h3>
+    <div class="channel">
+      <div class="hosp">
+        <div style="font-size:30px">🏥</div><h4>Hospital A</h4><div class="s">Main Campus · "Alice"</div>
+        <div class="unit"><span class="led"></span>QKD Unit (Tx + Rx)<br>Laser · polarisation modulator</div>
+        <div class="kmu">🔑 <b>Key Management Unit</b><div class="k" id="kmuA">No key yet</div></div>
+      </div>
+      <div class="mid">
+        <div class="qlabel">Quantum Channel (Optical Fibre): single photons</div>
+        <canvas id="fiber"></canvas>
+        <div class="legend"><span>Polarisation: ↔ ↕ = + basis (0/1)</span><span>⤢ ⤡ = × basis (0/1)</span><span style="color:#dc2626">● red photon = re-sent by Eve</span></div>
+        <div class="classical">🔒 Classical Data Channel (authenticated): basis lists, error correction, encrypted hospital data
+          <span class="packet" id="packet">AES-GCM ▶</span></div>
+      </div>
+      <div class="hosp">
+        <div style="font-size:30px">🏥</div><h4>Hospital B</h4><div class="s">Branch / Partner · "Bob"</div>
+        <div class="unit"><span class="led"></span>QKD Unit (Tx + Rx)<br>Single-photon detectors</div>
+        <div class="kmu">🔑 <b>Key Management Unit</b><div class="k" id="kmuB">No key yet</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Photon-by-Photon Record <span class="tag" id="tblTag">first 64 photons shown</span></h3>
+    <div class="tbl"><table class="ph" id="tbl"></table></div>
+    <div class="note">Legend: <span style="background:#f0fdf4;padding:0 4px">green</span> = bases match (kept) · <span style="background:#fef3c7;padding:0 4px">amber</span> = sacrificed to check for errors · <span style="background:#fecaca;padding:0 4px">red</span> = bit error · grey = discarded (bases differ). When Bob picks the wrong basis, his result is random (50/50), so those positions are discarded.</div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h3>② Sifting &amp; Interception Detection (QBER)</h3>
+      <div class="stat">
+        <div><b id="sSent">–</b><span>Photons sent</span></div>
+        <div><b id="sSift">–</b><span>Sifted (bases match)</span></div>
+        <div><b id="sSamp">–</b><span>Sample checked</span></div>
+        <div><b id="sQber">–</b><span>QBER</span></div>
+      </div>
+      <div class="gauge"><div class="thr">11% abort threshold</div><div class="needle" id="needle"></div></div>
+      <div class="gscale"><span>0%</span><span>10%</span><span>20%</span><span>30%</span></div>
+      <div class="verdict idle" id="verdict">Run Step 2 to compare bases and estimate the quantum bit error rate (QBER).</div>
+      <div class="note"><b>Why does it work?</b> Measuring a quantum state disturbs it (the no-cloning theorem). Eve must guess the basis; she is wrong 50% of the time, and each wrong guess gives Bob a 50% chance of an error. Full interception therefore pushes the QBER to about <b>25%</b>, well above the 11% BB84 security limit.</div>
+    </div>
+    <div class="card">
+      <h3>③ Shared Secret Key</h3>
+      <div class="stat">
+        <div><b id="kRem">–</b><span>Raw key bits</span></div>
+        <div><b id="kFix">–</b><span>Errors corrected</span></div>
+        <div><b id="kSec">–</b><span>Secure fraction</span></div>
+        <div><b id="kLen">–</b><span>AES key size</span></div>
+      </div>
+      <div style="font-size:12px;font-weight:700">Hospital A key (after privacy amplification, SHA-256)</div>
+      <div class="keybox" id="keyA">—</div>
+      <div style="font-size:12px;font-weight:700">Hospital B key</div>
+      <div class="keybox" id="keyB">—</div>
+      <div style="font-size:12px;font-weight:700;color:#b91c1c">Eve's best guess of the key</div>
+      <div class="keybox eve" id="keyE">—</div>
+      <div class="note" id="keyNote">Privacy amplification compresses the corrected bits with a hash. Any partial knowledge Eve has is wiped out: one wrong bit changes the whole key (the avalanche effect).</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>④ Encrypt &amp; Exchange Hospital Data (AES-256-GCM, using the QKD key) <span class="tag">Real encryption in your browser (Web Crypto API)</span></h3>
+    <div class="recs" id="recs"></div>
+    <div class="enc">
+      <div>
+        <div style="font-weight:700;margin-bottom:4px">🏥 Hospital A: plaintext record</div>
+        <textarea id="plain"></textarea>
+        <button class="bg" id="btnEnc" disabled style="width:100%;margin-top:6px">🔒 Encrypt with QKD key &amp; send to Hospital B</button>
+      </div>
+      <div>
+        <div style="font-weight:700;margin-bottom:4px">🌐 On the wire: what an attacker sees</div>
+        <div class="out" id="cipher">Ciphertext will appear here.</div>
+      </div>
+      <div>
+        <div style="font-weight:700;margin-bottom:4px">🏥 Hospital B: decrypted with its key</div>
+        <div class="out" id="dec">—</div>
+        <div style="font-weight:700;margin:8px 0 4px;color:#b91c1c">🕵️ Eve tries her guessed key</div>
+        <div class="out" id="eveDec" style="min-height:44px">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="card take">
+      <h3>Key Takeaways</h3>
+      <ul>
+        <li>✅ QKD <b>establishes encryption keys only</b>. Security comes from the laws of physics, not from computational hardness, so it is resistant to future quantum computers.</li>
+        <li>❌ It does <b>not</b> encrypt the records itself. AES/TLS still does the encryption (step 4).</li>
+        <li>❌ It does <b>not</b> replace authentication, endpoint security or conventional encryption. The classical channel must be authenticated, and a compromised hospital PC defeats any key.</li>
+        <li>📏 Practical limits: fibre links of roughly 100 km between trusted nodes, dedicated hardware (for example Toshiba, ID Quantique Clavis XG, QNu Labs Armos), and cost. Post-quantum cryptography (PQC) is the software-based complement.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Protocol Log (quantum <span style="color:#c026d3">●</span> / classical <span style="color:#16a34a">●</span>)</h3>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+  <footer>Teaching demonstration of the BB84 protocol (Bennett &amp; Brassard, 1984). The photon physics is simulated; the AES-256-GCM encryption is real. All patient data are fictional.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const rb = () => Math.random() < 0.5 ? 0 : 1;
+const rbasis = () => Math.random() < 0.5 ? '+' : '×';
+const pol = (b, bit) => b === '+' ? (bit ? '↕' : '↔') : (bit ? '⤡' : '⤢');
+const SHOW = 64, THR = 0.11;
+
+const RECORDS = {
+  'Patient Record (EHR)': 'EHR | Patient ID: DEMO-0423 | Age: 58 | Sex: M\nDx: Type 2 diabetes, hypertension\nMeds: Metformin 500 mg BD, Amlodipine 5 mg OD\nAllergies: Penicillin\nAttending: Dr. R. Kumar (Hospital A)',
+  'MRI / CT Image': 'DICOM | StudyUID 1.2.840.113619.2.55.3.DEMO\nModality: MR | Body part: BRAIN | Series: T2-FLAIR\nMatrix 512x512 x 28 slices | Referring: Neurology\nImpression: Small chronic lacunar infarct, L basal ganglia',
+  'Genetic Data': 'GENOMICS | Sample: GX-DEMO-77 | Panel: Hereditary cancer\nGene: BRCA1 | Variant: c.68_69delAG (p.Glu23fs)\nClassification: Pathogenic | Zygosity: Heterozygous\nCounselling referral: YES',
+  'Surgical Report': 'OT REPORT | Procedure: Laparoscopic cholecystectomy\nSurgeon: Dr. A. Meena | Anaesthesia: GA\nDuration: 72 min | Blood loss: 40 mL\nFindings: Acute calculous cholecystitis | Post-op: Stable',
+  'Telemedicine Info': 'TELECONSULT | Session: TC-DEMO-5521 | 02-Dec-2026 19:30\nSpecialist (Hospital A) ⇄ Patient at Branch (Hospital B)\nNotes: BP 148/92, advise dose titration, review in 2 weeks\nE-prescription token: RX-9F3A-DEMO'
+};
+
+let S;
+function freshState(){
+  return {N:+$('nPhot').value, noise:+$('noise').value/100, eve:S ? S.eve : false, eveRate:+$('eveRate').value/100,
+          ph:[], step:0, sifted:[], sample:[], rest:[], qber:0, aborted:false, keyA:null, keyB:null, keyE:null};
+}
+
+/* ---------- Logging ---------- */
+let logT = 0;
+function log(cls, msg){
+  const d = document.createElement('div');
+  d.innerHTML = `<span class="t">[${String(++logT).padStart(3,'0')}]</span> <span class="${cls}">${msg}</span>`;
+  $('log').prepend(d);
+}
+
+/* ---------- Step UI ---------- */
+const LABELS = ['▶ Step 1: Send photons','▶ Step 2: Detect interception','▶ Step 3: Establish shared key','▶ Step 4: Encrypt & exchange','✓ Complete: Reset to rerun'];
+function setStep(n, failAt){
+  [...document.querySelectorAll('.step')].forEach((el,i) => {
+    el.classList.remove('active','done','fail');
+    if (failAt !== undefined && i === failAt) el.classList.add('fail');
+    else if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
+  });
+  $('btnNext').textContent = failAt !== undefined ? '✗ Key aborted: Reset' : LABELS[n];
+  $('btnNext').disabled = failAt !== undefined || n >= 4;
+}
+
+/* ---------- Step 1: quantum transmission ---------- */
+function generate(){
+  for (let i=0;i<S.N;i++){
+    const a = rb(), ab = rbasis();
+    let pb = ab, pv = a, ev = null;
+    if (S.eve && Math.random() < S.eveRate){            // intercept-resend attack
+      const eb = rbasis(), er = (eb === pb) ? pv : rb();
+      ev = {b:eb, r:er}; pb = eb; pv = er;
+    }
+    const bb = rbasis();
+    let br = (bb === pb) ? pv : rb();                  // wrong basis → random outcome
+    if (Math.random() < S.noise) br ^= 1;              // fibre/detector noise
+    S.ph.push({a, ab, ev, bb, br, sent:pol(ab,a), arr:pol(pb,pv)});
+  }
+}
+function step1(instant){
+  generate();
+  log('q', `Hospital A sends ${S.N} single photons (random bits in random bases).`);
+  if (S.eve) log('e', `Eve taps the fibre and measures/re-sends ~${Math.round(S.eveRate*100)}% of the photons.`);
+  log('q', 'Hospital B measures each photon in a randomly chosen basis.');
+  $('chanTag').textContent = 'Transmitting photons…';
+  renderTable();
+  $('btnNext').disabled = true;
+  animatePhotons(instant, () => { $('chanTag').textContent = 'Quantum transmission complete'; S.step = 1; setStep(1); if (runAll) next(); });
+}
+
+/* ---------- Fibre animation ---------- */
+const cv = $('fiber'), cx = cv.getContext('2d');
+let anim = [], animDone = null, animIdx = 0, lastLaunch = 0;
+function animatePhotons(instant, done){
+  const count = instant ? 0 : Math.min(S.N, 40);
+  anim = []; animIdx = 0; animDone = done; lastLaunch = 0;
+  S.ph.slice(0, count).forEach((p,i) => anim.push({p, x:-1, i}));
+  if (!count) { done(); return; }
+  requestAnimationFrame(frame);
+}
+function sizeCanvas(){ const d = devicePixelRatio||1; cv.width = cv.clientWidth*d; cv.height = cv.clientHeight*d; cx.setTransform(d,0,0,d,0,0); }
+function drawFiber(){
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cx.clearRect(0,0,w,h);
+  const g = cx.createLinearGradient(0,0,w,0); g.addColorStop(0,'#4c1d95'); g.addColorStop(.5,'#7c3aed'); g.addColorStop(1,'#4c1d95');
+  cx.fillStyle = g; cx.globalAlpha = .55; cx.fillRect(10, h/2-14, w-20, 28); cx.globalAlpha = 1;
+  cx.strokeStyle = 'rgba(196,181,253,.6)'; cx.strokeRect(10, h/2-14, w-20, 28);
+  cx.fillStyle = '#c4b5fd'; cx.font = '11px Segoe UI'; cx.fillText('A ▶', 14, 16); cx.fillText('▶ B', w-36, 16);
+  if (S && S.eve){
+    cx.fillStyle = '#dc2626'; cx.font = 'bold 22px Segoe UI'; cx.fillText('🕵️', w/2-12, h/2-20);
+    cx.font = 'bold 11px Segoe UI'; cx.fillText('EVE (tap)', w/2-26, h-8);
+    cx.strokeStyle = '#ef4444'; cx.setLineDash([4,3]); cx.beginPath(); cx.moveTo(w/2, h/2-14); cx.lineTo(w/2, h/2-30); cx.stroke(); cx.setLineDash([]);
+  }
+}
+function frame(t){
+  const w = cv.clientWidth, h = cv.clientHeight;
+  drawFiber();
+  if (animIdx < anim.length && t - lastLaunch > 110){ anim[animIdx].x = 14; animIdx++; lastLaunch = t; }
+  let alive = false;
+  anim.forEach(o => {
+    if (o.x < 0) { alive = true; return; }
+    if (o.x > w-14) return;
+    alive = true; o.x += 5;
+    const past = o.x > w/2 && o.p.ev;
+    const sym = past ? o.p.arr : o.p.sent;
+    cx.beginPath(); cx.arc(o.x, h/2, 9, 0, 7);
+    cx.fillStyle = past ? 'rgba(239,68,68,.95)' : 'rgba(250,232,255,.95)';
+    cx.shadowColor = past ? '#ef4444' : '#e879f9'; cx.shadowBlur = 16; cx.fill(); cx.shadowBlur = 0;
+    cx.fillStyle = past ? '#fff' : '#6b21a8'; cx.font = 'bold 13px Segoe UI'; cx.fillText(sym, o.x-6, h/2+5);
+  });
+  if (alive) requestAnimationFrame(frame);
+  else { drawFiber(); if (animDone){ const d = animDone; animDone = null; d(); } }
+}
+
+/* ---------- Table ---------- */
+function renderTable(){
+  const n = Math.min(S.N, SHOW), P = S.ph.slice(0,n);
+  $('tblTag').textContent = S.N > SHOW ? `first ${SHOW} of ${S.N} photons shown` : `${S.N} photons`;
+  const sift = S.step >= 2, sampSet = new Set(S.sample), restSet = new Set(S.rest);
+  const cls = (p,i,extra='') => {
+    if (!sift) return extra;
+    if (p.ab !== p.bb) return 'drop';
+    let c = sampSet.has(i) ? 'samp' : restSet.has(i) ? 'keep' : '';
+    if (p.a !== p.br) c += ' err';
+    return c;
+  };
+  let rows = [
+    ['#', P.map((p,i)=>`<td>${i+1}</td>`)],
+    ['A: random bit', P.map(p=>`<td>${p.a}</td>`)],
+    ['A: basis', P.map(p=>`<td>${p.ab}</td>`)],
+    ['A: photon sent', P.map(p=>`<td class="pol">${p.sent}</td>`)]
+  ];
+  if (S.eve){
+    rows.push(['Eve: basis', P.map(p=>`<td class="eve">${p.ev ? p.ev.b : '·'}</td>`)]);
+    rows.push(['Eve: re-sends', P.map(p=>`<td class="eve pol">${p.ev ? pol(p.ev.b,p.ev.r) : '·'}</td>`)]);
+  }
+  rows.push(['B: basis', P.map(p=>`<td>${p.bb}</td>`)]);
+  rows.push(['B: measured bit', P.map((p,i)=>`<td class="${cls(p,i)}">${p.br}</td>`)]);
+  if (sift){
+    rows.push(['Bases match?', P.map(p=>`<td class="${p.ab===p.bb?'keep':'drop'}">${p.ab===p.bb?'✓':'✗'}</td>`)]);
+    rows.push(['Use', P.map((p,i)=>`<td class="${cls(p,i)}">${p.ab!==p.bb?'–':sampSet.has(i)?'chk':'key'}</td>`)]);
+  }
+  $('tbl').innerHTML = rows.map(([h,c]) => `<tr><th>${h}</th>${c.join('')}</tr>`).join('');
+}
+
+/* ---------- Step 2: sifting + QBER ---------- */
+function step2(){
+  S.step = 2;
+  S.sifted = S.ph.map((p,i)=>i).filter(i => S.ph[i].ab === S.ph[i].bb);
+  log('c', `A ⇄ B publicly announce bases only (never bits). ${S.sifted.length}/${S.N} positions match and are kept.`);
+  const sh = [...S.sifted].sort(() => Math.random()-0.5);
+  const k = Math.max(1, Math.floor(sh.length/2));
+  S.sample = sh.slice(0,k); S.rest = sh.slice(k).sort((a,b)=>a-b);
+  const errs = S.sample.filter(i => S.ph[i].a !== S.ph[i].br).length;
+  S.qber = errs / S.sample.length;
+  S.aborted = S.qber > THR;
+  log('c', `A and B reveal ${k} sifted bits to check for errors: ${errs} mismatches → QBER = ${(S.qber*100).toFixed(1)}%.`);
+  $('sSent').textContent = S.N; $('sSift').textContent = S.sifted.length; $('sSamp').textContent = k;
+  $('sQber').textContent = (S.qber*100).toFixed(1) + '%';
+  $('sQber').style.color = S.aborted ? 'var(--bad)' : 'var(--ok)';
+  $('needle').style.left = Math.min(100, S.qber/0.30*100) + '%';
+  const v = $('verdict');
+  if (S.aborted){
+    v.className = 'verdict bad';
+    v.innerHTML = `⚠ EAVESDROPPING DETECTED: QBER ${(S.qber*100).toFixed(1)}% exceeds 11%. The key is discarded and no hospital data is sent. Security team alerted; the link will be retried or rerouted.`;
+    log('e', 'QBER above threshold. KEY ABORTED. No medical data will be transmitted.');
+    $('chanTag').textContent = 'Interception detected: key aborted';
+    setStep(1, 1);
+  } else {
+    v.className = 'verdict ok';
+    v.innerHTML = `✓ Channel secure: QBER ${(S.qber*100).toFixed(1)}% is below 11%. ${S.eve ? 'Some disturbance was seen (partial interception or noise); privacy amplification will remove any information Eve gained.' : 'The errors are consistent with normal fibre noise.'}`;
+    $('chanTag').textContent = 'Channel verified';
+    setStep(2);
+  }
+  renderTable();
+}
+
+/* ---------- Step 3: key establishment ---------- */
+const h2 = q => q<=0||q>=1 ? 0 : -q*Math.log2(q)-(1-q)*Math.log2(1-q);
+async function sha256Bytes(str){ return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str))); }
+const hex = b => [...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function step3(){
+  if (!window.crypto || !crypto.subtle){ alert('Web Crypto is unavailable. Open this page over https:// or as a local file in Chrome, Edge or Firefox.'); return; }
+  S.step = 3;
+  const bitsA = S.rest.map(i => S.ph[i].a);
+  const bitsB = S.rest.map(i => S.ph[i].br);
+  const fixed = bitsA.filter((b,j) => b !== bitsB[j]).length;
+  log('c', `Error correction (Cascade-style parity checks): ${fixed} bit error(s) fixed in Hospital B's ${bitsB.length}-bit raw key.`);
+  const corrected = [...bitsA];                    // after reconciliation B == A
+  const eveBits = S.rest.map(i => { const p = S.ph[i]; return (p.ev && p.ev.b === p.ab) ? p.ev.r : rb(); });
+  const secFrac = Math.max(0, 1 - 2*h2(S.qber));
+  const salt = '|hospital-qkd-pa|' + S.N;
+  const kA = await sha256Bytes(corrected.join('') + salt);
+  const kB = await sha256Bytes(corrected.join('') + salt);
+  const kE = await sha256Bytes(eveBits.join('') + salt);
+  S.keyA = await crypto.subtle.importKey('raw', kA, 'AES-GCM', false, ['encrypt','decrypt']);
+  S.keyB = await crypto.subtle.importKey('raw', kB, 'AES-GCM', false, ['encrypt','decrypt']);
+  S.keyE = await crypto.subtle.importKey('raw', kE, 'AES-GCM', false, ['encrypt','decrypt']);
+  $('kRem').textContent = bitsA.length; $('kFix').textContent = fixed;
+  $('kSec').textContent = (secFrac*100).toFixed(0) + '%'; $('kLen').textContent = '256-bit';
+  $('keyA').textContent = hex(kA); $('keyB').textContent = hex(kB); $('keyE').textContent = hex(kE);
+  const id = 'QK-' + hex(kA).slice(0,6).toUpperCase();
+  $('kmuA').textContent = `${id} · stored ✓`; $('kmuB').textContent = `${id} · stored ✓`;
+  const eveKnown = eveBits.filter((b,j)=>b===corrected[j]).length;
+  $('keyNote').innerHTML = `Keys at A and B are <b style="color:var(--ok)">identical ✓</b>. ` +
+    (S.eve ? `Eve guessed ${eveKnown}/${bitsA.length} raw bits correctly, but after hashing her key is completely different.` : `Eve has no information: her guess is a random 256-bit string.`) +
+    ` <br><i>Real systems use thousands to millions of photons per second; this demo uses a small number so each step is visible.</i>`;
+  log('c', `Privacy amplification (SHA-256) → 256-bit AES key ${id} delivered to both Key Management Units.`);
+  $('chanTag').textContent = 'Shared key established';
+  $('btnEnc').disabled = false;
+  setStep(3);
+  if (runAll){ runAll = false; setTimeout(encrypt, 400); }
+}
+
+/* ---------- Step 4: AES-GCM ---------- */
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+async function encrypt(){
+  if (!S.keyA) return;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const pt = new TextEncoder().encode($('plain').value);
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, S.keyA, pt);
+  $('cipher').textContent = `IV: ${b64(iv)}\nCiphertext + auth tag (${ct.byteLength} bytes):\n${b64(ct)}`;
+  $('dec').className = 'out'; $('dec').textContent = 'Receiving…'; $('eveDec').className = 'out'; $('eveDec').textContent = '…';
+  const pk = $('packet'); pk.classList.remove('go'); void pk.offsetWidth; pk.classList.add('go');
+  log('c', `Hospital A encrypts "${currentRec}" with AES-256-GCM and sends ${ct.byteLength} bytes over the classical channel.`);
+  setTimeout(async () => {
+    try { const d = await crypto.subtle.decrypt({name:'AES-GCM', iv}, S.keyB, ct);
+      $('dec').className = 'out ok'; $('dec').textContent = '✓ Integrity verified\n\n' + new TextDecoder().decode(d);
+      log('c', 'Hospital B decrypts successfully with its QKD key. Authentication tag valid ✓');
+    } catch(e){ $('dec').className = 'out bad'; $('dec').textContent = 'Decryption failed'; }
+    try { await crypto.subtle.decrypt({name:'AES-GCM', iv}, S.keyE, ct);
+      $('eveDec').className = 'out bad'; $('eveDec').textContent = 'Eve decrypted (should not happen)';
+    } catch(e){ $('eveDec').className = 'out bad'; $('eveDec').textContent = '✗ Authentication failed: wrong key. The data remains unreadable.';
+      log('e', 'Eve tries her guessed key: AES-GCM rejects it. The medical data stays private.'); }
+    S.step = 4; setStep(4); $('chanTag').textContent = 'Encrypted data delivered ✓';
+  }, 1600);
+}
+
+/* ---------- Controller ---------- */
+let runAll = false;
+function next(){
+  if (S.step === 0) step1(runAll && S.N > 64);
+  else if (S.step === 1){ step2(); if (runAll && !S.aborted) setTimeout(next, 500); else runAll = false; }
+  else if (S.step === 2) step3();
+  else if (S.step === 3) encrypt();
+}
+function reset(){
+  S = freshState(); runAll = false; logT = 0; $('log').innerHTML = '';
+  ['sSent','sSift','sSamp','sQber','kRem','kFix','kSec','kLen'].forEach(id => { $(id).textContent = '–'; $(id).style.color = ''; });
+  ['keyA','keyB','keyE'].forEach(id => $(id).textContent = '—');
+  $('kmuA').textContent = $('kmuB').textContent = 'No key yet';
+  $('needle').style.left = '0%';
+  $('verdict').className = 'verdict idle'; $('verdict').textContent = 'Run Step 2 to compare bases and estimate the quantum bit error rate (QBER).';
+  $('cipher').textContent = 'Ciphertext will appear here.'; $('dec').className = 'out'; $('dec').textContent = '—';
+  $('eveDec').className = 'out'; $('eveDec').textContent = '—'; $('btnEnc').disabled = true;
+  $('tbl').innerHTML = '<tr><td style="padding:10px;color:#64748b;font-family:inherit">Click “Step 1: Send photons” to begin.</td></tr>';
+  $('chanTag').textContent = 'Idle'; $('btnAll').disabled = false;
+  setStep(0); sizeCanvas(); drawFiber();
+  log('i', `Ready: ${S.N} photons, fibre noise ${(S.noise*100).toFixed(1)}%, Eve ${S.eve ? 'ON ('+Math.round(S.eveRate*100)+'%)' : 'OFF'}.`);
+}
+
+/* records */
+let currentRec = Object.keys(RECORDS)[0];
+function renderRecs(){
+  $('recs').innerHTML = Object.keys(RECORDS).map(r => `<button class="${r===currentRec?'on':''}" data-r="${r}">${{'Patient Record (EHR)':'📁','MRI / CT Image':'🧠','Genetic Data':'🧬','Surgical Report':'🩺','Telemedicine Info':'💻'}[r]} ${r}</button>`).join('');
+  $('plain').value = RECORDS[currentRec];
+}
+$('recs').onclick = e => { const b = e.target.closest('[data-r]'); if (b){ currentRec = b.dataset.r; renderRecs(); } };
+
+$('btnNext').onclick = () => { runAll = false; next(); };
+$('btnAll').onclick = () => { $('btnAll').disabled = true; runAll = true; next(); };
+$('btnReset').onclick = reset;
+$('btnEnc').onclick = encrypt;
+$('btnEve').onclick = () => {
+  S.eve = !S.eve;
+  $('btnEve').textContent = '🕵️ Eavesdropper (Eve): ' + (S.eve ? 'ON' : 'OFF');
+  $('btnEve').classList.toggle('eve-on', S.eve); reset();
+};
+$('noise').oninput = e => { $('noiseV').textContent = e.target.value + '%'; };
+$('eveRate').oninput = e => { $('eveV').textContent = e.target.value + '%'; };
+['nPhot','noise','eveRate'].forEach(id => $(id).onchange = reset);
+window.addEventListener('resize', () => { sizeCanvas(); drawFiber(); });
+
+S = null; S = freshState(); renderRecs(); reset();
+</script>
+</body>
+</html>
